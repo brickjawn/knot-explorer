@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Knot Explorer</title>
+<meta name="claude:search" content="An interactive knot theory explorer. A knot sits on screen as a smooth 3D tube you can orbit, with a 2D braid diagram view, live invariants (Alexander, Jones, signature, genus, chirality) and braid moves, crossing flips, mirroring, connected sum, cabling and Seifert surfaces. Warm paper background with a deep blue knot. Also known as a knot visualizer or braid playground.">
+<meta name="theme-color" content="#F3EFE6">
+<meta name="description" content="Build any knot from a braid word. Orbit it in 3D, read its braid diagram, and watch the Alexander, Jones and signature invariants update live. Checked against every knot up to 12 crossings.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<script>
+  // apply the saved theme and text size before first paint, so there is no flash
+  try {
+    var s = JSON.parse(localStorage.getItem("knot-explorer:settings:v1") || "{}");
+    if (s.theme === "dark" || s.theme === "contrast") document.documentElement.dataset.theme = s.theme;
+    if (typeof s.textScale === "number" && s.textScale >= 0.85 && s.textScale <= 1.4) document.documentElement.style.setProperty("--ui-scale", String(s.textScale));
+  } catch (e) {}
+</script>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Knot Explorer">
+<meta property="og:title" content="Knot Explorer">
+<meta property="og:description" content="Build any knot from a braid word. Orbit it in 3D, read its braid diagram, and watch the invariants update live.">
+<meta property="og:url" content="https://brickjawn.github.io/knot-explorer/">
+<meta property="og:image" content="https://brickjawn.github.io/knot-explorer/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Knot Explorer: a deep blue torus knot T(3, 4) on warm paper, beside the app's name and tagline.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Knot Explorer">
+<meta name="twitter:description" content="Build any knot from a braid word. Orbit it in 3D, read its braid diagram, and watch the invariants update live.">
+<meta name="twitter:image" content="https://brickjawn.github.io/knot-explorer/og.png">
+<meta name="twitter:image:alt" content="Knot Explorer: a deep blue torus knot T(3, 4) on warm paper, beside the app's name and tagline.">
+</head>
+<body>
+<div id="app" data-density="1" data-view="3d">
+  <main id="stage">
+    <div id="gl" aria-label="3D view of the knot. Drag to orbit, pinch or scroll to zoom." role="img"></div>
+    <div id="svgwrap" aria-label="Braid diagram. Pinch or scroll to zoom, drag to move."></div>
+    <button class="iconbtn" id="fit2d" title="Fit the diagram to the screen (0)" aria-label="Fit diagram">Fit</button>
+    <div id="top">
+      <div id="title"><span id="name">3_1</span><small id="subtitle">trefoil</small></div>
+      <button class="iconbtn" id="prev" title="Previous preset (Ctrl+Left)" aria-label="Previous preset">‹</button>
+      <button class="iconbtn" id="next" title="Next preset (Ctrl+Right)" aria-label="Next preset">›</button>
+      <div class="seg" role="group" aria-label="View">
+        <button id="v3d" aria-pressed="true">3D</button><button id="v2d" aria-pressed="false">2D</button>
+      </div>
+      <button class="iconbtn" id="density" title="Detail level (H)" aria-label="Detail level">Simple</button>
+      <button class="iconbtn gear" id="gear" title="Settings (,)" aria-label="Settings"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+    </div>
+    <div id="status" aria-live="polite"></div>
+    <section id="readout" aria-live="polite" aria-label="Invariants" hidden></section>
+  </main>
+  <div id="notice" role="status" hidden></div>
+  <aside id="panel" aria-label="Controls">
+    <button id="grab" aria-label="Resize controls"></button>
+    <div id="panel-body"></div>
+  </aside>
+</div>
+<script type="module" src="/src/ui/main.ts"></script>
+</body>
+</html>

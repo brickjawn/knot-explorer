@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knot Explorer calibration</title>
+<meta name="claude:search" content="A one-button benchmark page for the Knot Explorer project. It times the knot polynomial engine on a fixed ladder of torus knots and cables, three rounds in a row, and shows a table of milliseconds plus a copyable result block. Warm paper background, dark blue ink, monospace table. Also known as a calibration run or performance probe.">
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; background: #F3EFE6; color: #1E3550; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 18px 48px; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { margin: 0 0 14px; color: #3c4f66; }
+  button { font: inherit; padding: 12px 18px; border-radius: 10px; border: 1px solid #1E3550; background: #1E3550; color: #F3EFE6; margin-right: 8px; }
+  button.secondary { background: transparent; color: #1E3550; }
+  button:disabled { opacity: .45; }
+  #status { margin: 14px 0; color: #B5562D; min-height: 1.5em; }
+  table { width: 100%; border-collapse: collapse; font: 13px/1.4 ui-monospace, "JetBrains Mono", monospace; }
+  td, th { padding: 4px 6px; border-bottom: 1px solid #e2dccf; text-align: right; }
+  td:nth-child(2), th:nth-child(2) { text-align: left; }
+  th { color: #6b7a8c; font-weight: 500; }
+  pre { white-space: pre-wrap; word-break: break-all; background: #fbf9f4; border: 1px solid #e2dccf; border-radius: 8px; padding: 10px; font: 12px/1.4 ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Calibration run</h1>
+  <p>Plug in the phone, close other apps, and keep this tab in front. Three rounds take a few minutes. The phone may get warm. That is part of the test.</p>
+  <button id="run">Run</button><button id="copy" class="secondary" disabled>Copy result</button>
+  <div id="status"></div>
+  <table><thead><tr><th>round</th><th>case</th><th>n</th><th>c</th><th>cost</th><th>ms</th></tr></thead><tbody id="rows"></tbody></table>
+  <pre id="out"></pre>
+</main>
+<script type="module" src="/src/bench/main.ts"></script>
+</body>
+</html>
