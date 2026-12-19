@@ -4,3 +4,10 @@ dist-single/
 *.log
 
 private/
+
+# planning docs: kept locally, never committed
+**/SPEC*.md
+**/spec*.md
+**/DESIGN*.md
+**/design*.md
+docs/private/
