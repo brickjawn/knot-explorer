@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-single/
+dist-bench/
 *.log
 
 private/
@@ -11,3 +12,17 @@ private/
 **/DESIGN*.md
 **/design*.md
 docs/private/
+
+# AI assistant and local tool files: never committed
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.claude/
+.cursor/
+.aider*
+
+# environment and secrets
+.env
+.env.*
+*.pem
+*.key

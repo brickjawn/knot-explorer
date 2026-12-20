@@ -28,5 +28,13 @@
     "vite": "^8.4.4",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
+  },
+  "homepage": "https://brickjawn.github.io/knot-explorer/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/brickjawn/knot-explorer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/brickjawn/knot-explorer/issues"
   }
 }
