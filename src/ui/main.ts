@@ -142,6 +142,7 @@ function postGeo(m: ToGeo, transfer: Transferable[] = []) {
 
 let drawn: { colors: string[]; ids: number[] } = { colors: [pal()[0]], ids: [0] };
 let firstFrameOfJob = true;
+let jobFraming: boolean | "follow" = true;
 let cableShown = false; // the 3D view currently shows cable strands (one colour)
 
 function colorsFor(ids: number[]): string[] {
@@ -153,7 +154,9 @@ function onGeo(m: FromGeo) {
   if (m.jobId !== geoJob) return;
   if (m.type === "frame") {
     if (!reduceMotion || m.done) {
-      viewport.draw({ components: m.components, colors: drawn.colors, refit: firstFrameOfJob || m.done });
+      // the first frame uses the job's framing; later frames, including the settled
+      // one, follow the user's own angle and zoom instead of snapping back
+      viewport.draw({ components: m.components, colors: drawn.colors, refit: firstFrameOfJob ? jobFraming : "follow" });
       firstFrameOfJob = false;
     }
     if (m.done) {
@@ -168,19 +171,20 @@ function onGeo(m: FromGeo) {
     if (!m.ok) {
       // framing guard failed: relax the cable braid itself instead
       $("status").textContent = "cable framing check failed; relaxing the cable braid instead";
-      startRelax(stackedCurve(store.effective().braid), true);
+      startRelax(stackedCurve(store.effective().braid), "follow");
       return;
     }
-    viewport.draw({ components: m.strands, colors: [pal()[0]], ghost: relaxedCore ? [relaxedCore] : [], refit: false });
+    viewport.draw({ components: m.strands, colors: [pal()[0]], ghost: relaxedCore ? [relaxedCore] : [], refit: "follow" });
     cableShown = true;
     $("status").textContent = "";
   }
 }
 
-function startRelax(curve: Curve, refit: boolean) {
+function startRelax(curve: Curve, refit: boolean | "follow") {
   geoJob++;
   cableShown = false;
-  firstFrameOfJob = refit;
+  firstFrameOfJob = true;
+  jobFraming = refit;
   drawn = { colors: colorsFor(curve.componentIds), ids: curve.componentIds };
   relaxedCore = null;
   viewport.draw({ components: curve.components, colors: drawn.colors, refit });
@@ -190,7 +194,7 @@ function startRelax(curve: Curve, refit: boolean) {
   $("status").textContent = "settling…";
 }
 
-function showStatic(curve: Curve, refit: boolean, key: string) {
+function showStatic(curve: Curve, refit: boolean | "follow", key: string) {
   geoJob++;
   cableShown = false;
   drawn = { colors: colorsFor(curve.componentIds), ids: curve.componentIds };
@@ -228,7 +232,10 @@ function updateGeometry(s: State, prev: State | null) {
   const baseChanged = !prev || prev.base !== s.base;
   const viewChanged = !prev || prev.seifert !== s.seifert || prev.cable.on !== s.cable.on;
   const qChanged = prev && prev.cable.q !== s.cable.q;
-  const refit = baseChanged || viewChanged;
+  // Frame from scratch only when a different knot was opened. Sliders (torus p and
+  // q, cable q), toggles and moves keep the user's angle and zoom.
+  const opened = !prev || (baseChanged && s.lastKind === "load" && !(s.base.source.kind === "torus" && prev.base.source.kind === "torus"));
+  const refit: boolean | "follow" = opened ? true : "follow";
   if (s.seifert) {
     if (!(baseChanged || viewChanged || qChanged)) return;
     geoJob++;
@@ -236,8 +243,10 @@ function updateGeometry(s: State, prev: State | null) {
     const curve = stackedCurve(b);
     drawn = { colors: colorsFor(curve.componentIds), ids: curve.componentIds };
     const surf = b.word.length <= 160 ? seifertSurface(b) : null;
-    viewport.draw({ components: curve.components, colors: drawn.colors, surface: surf, refit: true });
-    $("status").textContent = "Seifert surface on the braid layout: one disk per strand, one band per crossing";
+    viewport.draw({ components: curve.components, colors: drawn.colors, surface: surf, refit });
+    $("status").textContent = surf
+      ? "Seifert surface on the braid layout: one disk per strand, one band per crossing"
+      : `Too many crossings to draw the Seifert surface (${b.word.length}; the limit is 160). Showing the braid layout it would sit on.`;
     return;
   }
   if (baseChanged || viewChanged) {
@@ -297,14 +306,14 @@ function titleFor(s: State): [string, string] {
     name = pv.kind === "table" ? `${pv.mirrored ? "mirror " : ""}${knotHTML(pv.name)}` : "braid";
     sub = `${s.base.braid.n} strands, ${s.base.braid.word.length} crossings`;
   }
-  if (s.base.label && src.kind === "braid") {
-    // a saved knot: the user's name leads (escaped: it is user text), the identification follows
-    sub = pv.kind === "table" ? `${pv.mirrored ? "mirror " : ""}${pv.name.replace("_", " ")}` : `${s.base.braid.n} strands, ${s.base.braid.word.length} crossings`;
-    name = s.base.label.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  }
   if (s.cable.on) {
     name = `(2, ${s.cable.q}) cable of ${name}`;
     sub = "";
+  }
+  if (s.base.label) {
+    // a saved knot: the user's name leads (escaped: it is user text); what it is follows
+    sub = name;
+    name = s.base.label.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   }
   return [name, sub];
 }
@@ -459,10 +468,11 @@ const settingsView: SettingsView = new SettingsView(settings, {
   version: __APP_VERSION__,
 });
 const library = new LibraryView({
-  current: () => ({ braid: store.effective().braid, title: $("name").textContent?.trim() || "" }),
+  current: () => ({ link: toHash(store.state), title: $("name").textContent?.trim() || "" }),
   open: (k) => {
-    const err = store.loadSaved(k.n, k.word, k.name);
-    $("status").textContent = err ? `Couldn't open "${k.name}": ${err}` : "";
+    const parsed = fromHash(k.link);
+    if (parsed) store.loadLink(parsed, k.name);
+    else $("status").textContent = `Couldn't open "${k.name}".`;
   },
   settings,
   openSettings: () => settingsView.open(),
@@ -472,7 +482,7 @@ $("panel-body").insertBefore(library.el, $("panel-body").querySelector(".about")
 // ---------- resume ----------
 let resumeTimer: ReturnType<typeof setTimeout> | null = null;
 store.subscribe((s) => {
-  library.suggestName($("name").textContent?.trim() || "");
+  library.knotChanged(toHash(s), $("name").textContent?.trim() || "");
   if (resumeTimer) clearTimeout(resumeTimer);
   resumeTimer = setTimeout(() => writeResume({ hash: toHash(s), view: s.view, density: s.density }), 400);
 });

@@ -138,13 +138,9 @@ export class Store {
   }
 
   /** Open a parsed shared link as it is: torus knots stay torus knots, presets stay presets. */
-  loadLink(link: { base: Base; cable?: { on: boolean; q: number } }): void {
-    this.set({ base: link.base, cable: link.cable ?? { on: false, q: this.state.cable.q }, selected: null, lastKind: "load" }, true);
-  }
-
-  /** Open a saved knot. The word goes through the same checks as typed input. */
-  loadSaved(n: number, word: number[], label: string): string | null {
-    return this.loadText(`n=${n}; ${word.join(",")}`, label);
+  loadLink(link: { base: Base; cable?: { on: boolean; q: number } }, label?: string): void {
+    const base = label ? { ...link.base, label } : link.base;
+    this.set({ base, cable: link.cable ?? { on: false, q: this.state.cable.q }, selected: null, lastKind: "load" }, true);
   }
 
   applyMove(r: MoveResult): void {

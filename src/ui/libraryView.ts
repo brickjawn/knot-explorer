@@ -3,13 +3,11 @@
 // a braid word, so every invariant and the badge are recomputed.
 
 import {
-  loadLibrary, makeExport, mergeLibrary, newId, parseImport, requestPersistence, SavedKnot, saveLibrary,
+  loadLibrary, makeExport, mergeLibrary, newId, parseImport, requestPersistence, SavedKnot, saveLibrary, validateKnot,
 } from "./library";
 import { Settings, SettingsStore, storage } from "./settings";
-import type { Braid } from "../engine/braid";
-
 export interface LibraryDeps {
-  current: () => { braid: Braid; title: string };
+  current: () => { link: string; title: string };
   open: (k: SavedKnot) => void;
   settings: SettingsStore;
   openSettings: () => void;
@@ -22,6 +20,7 @@ export class LibraryView {
   private lib: SavedKnot[] = loadLibrary();
   private readonly canStore = storage() !== null;
   private pendingSettings: Settings | null = null;
+  private msgFor = ""; // the knot a message refers to; it clears when the knot changes
 
   constructor(private deps: LibraryDeps) {
     const el = document.createElement("section");
@@ -53,6 +52,7 @@ export class LibraryView {
   }
 
   private msg(text: string, action?: { label: string; run: () => void }): void {
+    this.msgFor = this.deps.current().link;
     const m = this.q<HTMLElement>("#lib-msg");
     m.textContent = text;
     if (action) {
@@ -94,6 +94,15 @@ export class LibraryView {
     this.q("#lib-settings").addEventListener("click", () => this.deps.openSettings());
   }
 
+  /** On every knot change: drop a message about the previous knot, and prefill the name. */
+  knotChanged(link: string, title: string): void {
+    if (this.msgFor && link !== this.msgFor) {
+      this.q<HTMLElement>("#lib-msg").textContent = "";
+      this.msgFor = "";
+    }
+    this.suggestName(title);
+  }
+
   /** Prefill the name field with the current knot's title, unless the user typed one. */
   suggestName(title: string): void {
     const inp = this.q<HTMLInputElement>("#lib-name");
@@ -111,17 +120,21 @@ export class LibraryView {
 
   private save(): void {
     if (!this.canStore) return;
-    const { braid, title } = this.deps.current();
+    const { link, title } = this.deps.current();
     const nameEl = this.q<HTMLInputElement>("#lib-name");
     const noteEl = this.q<HTMLInputElement>("#lib-note");
-    const rec: SavedKnot = {
+    // through the same validation as an imported record: what is saved always reopens
+    const rec = validateKnot({
       id: newId(),
-      n: braid.n,
-      word: Array.from(braid.word),
+      link,
       name: (nameEl.value.trim() || title || "untitled").slice(0, 60),
       note: noteEl.value.trim().slice(0, 500),
       t: new Date().toISOString(),
-    };
+    });
+    if (!rec) {
+      this.msg("This knot can't be saved. Share its link instead.");
+      return;
+    }
     const first = this.lib.length === 0;
     const { library, report } = mergeLibrary(this.lib, [rec]);
     if (report.duplicates) {
@@ -226,7 +239,7 @@ export class LibraryView {
     list.innerHTML = sorted
       .map((k) => {
         const date = k.t.slice(0, 10);
-        return `<li data-id="${esc(k.id)}"><button type="button" class="open" title="${esc(k.note || "Open")}">${esc(k.name)}<small>${k.n} strands, ${k.word.length} crossings · ${date}${k.note ? ` · ${esc(k.note.slice(0, 40))}` : ""}</small></button><button type="button" class="del" aria-label="Delete ${esc(k.name)}" title="Delete">✕</button></li>`;
+        return `<li data-id="${esc(k.id)}"><button type="button" class="open" title="${esc(k.note || "Open")}">${esc(k.name)}<small>${k.n} strands, ${k.c} crossings · ${date}${k.note ? ` · ${esc(k.note.slice(0, 40))}` : ""}</small></button><button type="button" class="del" aria-label="Delete ${esc(k.name)}" title="Delete">✕</button></li>`;
       })
       .join("");
     hint.textContent = this.lib.length

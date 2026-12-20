@@ -44,10 +44,15 @@ describe("settings are clamped to hard ceilings", () => {
 
 describe("saved knots hold only a definition", () => {
   const ok = { id: "abc", n: 3, word: [1, -2, 1], name: "mine", note: "n", t: "2026-12-19T10:00:00Z" };
-  it("accepts a valid record and normalises it", () => {
-    expect(validateKnot(ok)).toEqual({ ...ok, t: "2026-12-19T10:00:00.000Z" });
+  it("converts a schema 1 record to a link token and recomputes its size", () => {
+    expect(validateKnot(ok)).toEqual({ id: "abc", link: "b-3-1-m2-1", n: 3, c: 3, name: "mine", note: "n", t: "2026-12-19T10:00:00.000Z" });
   });
-  it("rejects words that don't fit the strand count or the ceilings", () => {
+  it("keeps large knots as short tokens: a cable of T(4, 15)", () => {
+    const k = validateKnot({ id: "big", link: "t-4-15-c-7", name: "cable", t: "2026-12-20T00:00:00Z" })!;
+    expect(k.n).toBe(8);
+    expect(k.c).toBeGreaterThan(48); // over the building limit, still saved and reopened
+  });
+  it("rejects schema 1 words that don't fit the strand count or the ceilings", () => {
     expect(validateKnot({ ...ok, word: [3] })).toBeNull(); // sigma_3 needs 4 strands
     expect(validateKnot({ ...ok, word: [0] })).toBeNull();
     expect(validateKnot({ ...ok, word: [1.5] })).toBeNull();
@@ -55,9 +60,17 @@ describe("saved knots hold only a definition", () => {
     expect(validateKnot({ ...ok, word: Array(49).fill(1) })).toBeNull();
     expect(validateKnot({ ...ok, word: "1,2" })).toBeNull();
   });
+  it("rejects tokens that a shared link would reject", () => {
+    for (const link of ["t-100-1000", "t-4-0", "p-99-1", "b-9-1", "b-3-5", "<script>", "", "b-3-1-c-2"]) {
+      const k = validateKnot({ link, name: "x" });
+      if (link === "b-3-1-c-2") expect(k?.link).toBe("b-3-1-c-2"); // an even q is ignored, as in a link
+      else expect(k).toBeNull();
+    }
+  });
   it("strips extra fields such as precomputed invariants, and cleans text", () => {
-    const k = validateKnot({ ...ok, jones: [[0, "1"]], chirality: "amphicheiral", name: "a\u0000b".padEnd(200, "x") })!;
-    expect(Object.keys(k).sort()).toEqual(["id", "n", "name", "note", "t", "word"]);
+    const k = validateKnot({ ...ok, jones: [[0, "1"]], chirality: "amphicheiral", c: 999, name: "a\u0000b".padEnd(200, "x") })!;
+    expect(Object.keys(k).sort()).toEqual(["c", "id", "link", "n", "name", "note", "t"]);
+    expect(k.c).toBe(3);
     expect(k.name.length).toBe(60);
     expect(k.name.includes("\u0000")).toBe(false);
   });
@@ -67,8 +80,8 @@ describe("saved knots hold only a definition", () => {
 });
 
 describe("import merges, never overwrites", () => {
-  const a: SavedKnot = { id: "a", n: 2, word: [1, 1, 1], name: "trefoil", note: "", t: "2026-01-01T00:00:00.000Z" };
-  const b: SavedKnot = { id: "b", n: 3, word: [1, -2, 1, -2], name: "figure eight", note: "", t: "2026-01-02T00:00:00.000Z" };
+  const a: SavedKnot = { id: "a", link: "b-2-1-1-1", n: 2, c: 3, name: "trefoil", note: "", t: "2026-01-01T00:00:00.000Z" };
+  const b: SavedKnot = { id: "b", link: "t-4-15-c-7", n: 8, c: 263, name: "big cable", note: "", t: "2026-01-02T00:00:00.000Z" };
   it("skips exact duplicates and keeps both on an id clash", () => {
     const clash = { ...b, id: "a" };
     const { library, report } = mergeLibrary([a], [a, clash]);
@@ -91,7 +104,7 @@ describe("import merges, never overwrites", () => {
   it("refuses other files, newer schemas and oversized input", () => {
     expect(parseImport("{").ok).toBe(false);
     expect(parseImport(JSON.stringify({ app: "other", schema: 1 })).ok).toBe(false);
-    const newer = parseImport(JSON.stringify({ app: "knot-explorer", schema: 2, library: [] }));
+    const newer = parseImport(JSON.stringify({ app: "knot-explorer", schema: 3, library: [] }));
     expect(newer.ok === false && newer.error).toMatch(/newer version/);
     expect(parseImport(" ".repeat(1_000_001)).ok).toBe(false);
   });

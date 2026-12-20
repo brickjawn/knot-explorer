@@ -17,8 +17,13 @@ export interface DrawSpec {
   /** Highlighted component strands drawn thinner (cable mode keeps the companion as a ghost). */
   ghost?: Float32Array[];
   surface?: { positions: Float32Array; indices: Uint32Array } | null;
-  /** Re-fit the camera (new knot) rather than keep the user's view. */
-  refit: boolean;
+  /**
+   * true: frame the knot from scratch (a different knot was opened).
+   * "follow": keep the user's angle and relative zoom, re-centred and re-scaled
+   * for the new size (sliders, moves, toggles).
+   * false: leave the camera exactly where it is.
+   */
+  refit: boolean | "follow";
 }
 
 /** Quality and theme knobs. None of them changes the curve itself. */
@@ -50,6 +55,7 @@ export class Viewport3D {
   private materials = new Map<string, MeshStandardMaterial>();
   private bottomInset = 0; // px covered by the phone sheet
   private lastSphere: Sphere | null = null;
+  private fitDist = 1; // camera distance of the last fit, the reference for "follow"
   private look: Look = { pixelRatio: 2, radial: 14, perPoint: 5, shadowMap: 1024, shadows: true, ghost: "#8794A3", shadow: 0.13, surfaceFront: "#E9B48F", surfaceBack: "#9FB3C9" };
 
   constructor(private host: HTMLElement) {
@@ -187,18 +193,26 @@ export class Viewport3D {
       a.renderOrder = b.renderOrder = -1;
       this.knot.add(a, b);
     }
-    // seat the knot on the desk
+    // seat the knot on the desk; light, shadow and floor scale with the knot
     const box = new Box3().setFromObject(this.knot);
     if (!box.isEmpty()) {
-      this.ground.position.z = box.min.z - 0.02;
       const sphere = box.getBoundingSphere(new Sphere());
+      const r = Math.max(sphere.radius, 0.5);
+      this.ground.position.set(sphere.center.x, sphere.center.y, box.min.z - 0.02 * Math.max(1, r / 3));
+      this.ground.scale.setScalar(Math.max(1, (r * 8) / 60));
       this.key.target.position.copy(sphere.center);
-      const s = this.key.shadow.camera;
-      const r = sphere.radius * 1.4;
-      s.left = -r; s.right = r; s.top = r; s.bottom = -r; s.near = 0.1; s.far = 40;
-      s.updateProjectionMatrix();
-      this.key.position.set(sphere.center.x - 3, sphere.center.y - 2, sphere.center.z + 9);
-      if (spec.refit) this.fit(sphere);
+      const lightDir = new Vector3(-3, -2, 9).normalize();
+      const lightDist = 9 + r * 2.5;
+      this.key.position.copy(sphere.center).addScaledVector(lightDir, lightDist);
+      const sc = this.key.shadow.camera;
+      const half = r * 1.4;
+      sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half;
+      sc.near = Math.max(0.1, lightDist - r * 2);
+      sc.far = lightDist + r * 2;
+      sc.updateProjectionMatrix();
+      if (spec.refit === true || !this.lastSphere) this.fit(sphere);
+      else if (spec.refit === "follow") this.follow(sphere);
+      else this.lastSphere = sphere.clone();
     }
     this.dirty = true;
   }
@@ -207,23 +221,58 @@ export class Viewport3D {
   setBottomInset(px: number): void {
     this.bottomInset = Math.max(0, px);
     this.resize();
-    if (this.lastSphere) this.fit(this.lastSphere);
+    if (this.lastSphere) this.follow(this.lastSphere);
   }
 
-  private fit(sphere: Sphere): void {
-    this.lastSphere = sphere.clone();
+  /** Camera distance at which the whole sphere fits in the visible area. */
+  private fitDistance(sphere: Sphere): number {
     const h = this.host.clientHeight || 1;
     const visible = Math.max(0.35, (h - this.bottomInset) / (h + this.bottomInset));
     const fov = 2 * Math.atan(Math.tan((this.camera.fov * Math.PI) / 360) * visible);
     const aspect = Math.max(0.5, this.camera.aspect);
     const fitH = sphere.radius / Math.sin(fov / 2);
     const fitW = sphere.radius / Math.sin(Math.atan(Math.tan(fov / 2) * aspect));
-    const dist = Math.max(fitH, fitW) * 1.08;
+    return Math.max(fitH, fitW) * 1.08;
+  }
+
+  /**
+   * Zoom limits and clip planes from the knot's size, so nothing is cut off at
+   * any zoom: far covers the farthest zoom-out plus the whole knot, near stays
+   * small enough to zoom in on one crossing of a long Seifert strip.
+   */
+  private setRange(sphere: Sphere, dist: number): void {
+    const r = Math.max(sphere.radius, 0.5);
+    this.controls.minDistance = Math.min(dist * 0.35, Math.max(0.4, r * 0.04));
+    this.controls.maxDistance = dist * 3;
+    this.camera.near = Math.max(0.005, Math.min(0.05, this.controls.minDistance * 0.1));
+    this.camera.far = dist * 3 + r * 3;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private fit(sphere: Sphere): void {
+    this.lastSphere = sphere.clone();
+    const dist = this.fitDistance(sphere);
+    this.fitDist = dist;
     const dir = new Vector3(0, -0.77, 0.64).normalize();
     this.controls.target.copy(sphere.center);
     this.camera.position.copy(sphere.center).addScaledVector(dir, dist);
-    this.controls.minDistance = dist * 0.35;
-    this.controls.maxDistance = dist * 3;
+    this.setRange(sphere, dist);
+    this.controls.update();
+    this.dirty = true;
+  }
+
+  /** Same viewing angle and relative zoom on a knot whose size or position changed. */
+  private follow(sphere: Sphere): void {
+    const prev = this.lastSphere!;
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const zoom = offset.length() / this.fitDist; // 1 = as fitted, below 1 = zoomed in
+    const pan = this.controls.target.clone().sub(prev.center).multiplyScalar(sphere.radius / Math.max(prev.radius, 1e-6));
+    const dist = this.fitDistance(sphere);
+    this.fitDist = dist;
+    this.lastSphere = sphere.clone();
+    this.controls.target.copy(sphere.center).add(pan);
+    this.camera.position.copy(this.controls.target).addScaledVector(offset.normalize(), Math.min(3, Math.max(0.02, zoom)) * dist);
+    this.setRange(sphere, dist);
     this.controls.update();
     this.dirty = true;
   }

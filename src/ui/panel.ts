@@ -266,6 +266,12 @@ export class Panel {
     cab.disabled = !isKnot || 2 * s.base.braid.n > 16;
     $(r, "#caberr").textContent = !isKnot ? "Cabling needs a knot (one component)." : "";
     $<HTMLInputElement>(r, "#cq").disabled = !s.cable.on;
+    // keep the slider in step when a link or a saved knot sets q
+    const cqEl = $<HTMLInputElement>(r, "#cq");
+    if (document.activeElement !== cqEl && cqEl.value !== String(s.cable.q)) {
+      cqEl.value = String(s.cable.q);
+      $(r, "#cqv").textContent = String(s.cable.q);
+    }
     $<HTMLInputElement>(r, "#seif").checked = s.seifert;
     $<HTMLButtonElement>(r, "#sumgo").disabled = !isKnot;
     $<HTMLButtonElement>(r, "#sumself").disabled = !isKnot;

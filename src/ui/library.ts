@@ -1,17 +1,23 @@
 // Saved knots, export and import, resume and the boot crash-guard.
 //
-// A saved knot is only its definition: strand count, braid word, name, note and a
-// timestamp. No meshes, no invariants, no chirality badge. Everything else is
-// recomputed from the word when it is loaded, so a hand-edited or hostile file can
-// at worst describe a different knot, never inject a wrong invariant.
+// A saved knot is only its definition: the same short token a shared link uses
+// (such as "t-4-15-c-7" or "b-3-1-m2-1"), plus a name, a note and a timestamp.
+// No meshes, no invariants, no chirality badge. Opening it goes through the same
+// parser as a shared link and recomputes everything, so a hand-edited or hostile
+// file can at worst describe a different knot, never inject a wrong invariant.
+// The token also keeps large knots small: a cable of T(4, 15) is 255 crossings
+// as a braid word but 10 characters as a token.
 
 import { USER_MAX_CROSSINGS, USER_MAX_STRANDS } from "../engine/moves";
+import { cable2 } from "../engine/constructions";
+import { fromHash } from "./store";
 import { sanitizeSettings, Settings, storage } from "./settings";
 
 export interface SavedKnot {
   id: string;
-  n: number;
-  word: number[];
+  link: string; // share-link token; the only part that defines the knot
+  n: number; // strands and crossings as built, recomputed from the token on load
+  c: number;
   name: string;
   note: string;
   t: string; // ISO timestamp of the save
@@ -20,7 +26,7 @@ export interface SavedKnot {
 export const LIBRARY_KEY = "knot-explorer:library:v1";
 export const RESUME_KEY = "knot-explorer:resume:v1";
 export const BOOT_KEY = "knot-explorer:boot:v1";
-export const SCHEMA = 1;
+export const SCHEMA = 2; // 2: knots stored as link tokens; schema 1 files (braid words) still import
 export const MAX_IMPORT_BYTES = 1_000_000;
 export const MAX_LIBRARY = 500;
 const NAME_MAX = 60;
@@ -34,21 +40,42 @@ function cleanText(v: unknown, max: number): string {
   return v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").trim().slice(0, max);
 }
 
-/** A valid record or null. Checks the word against the strand count and the ceilings. */
+const enc = (g: number) => (g < 0 ? `m${-g}` : String(g));
+
+/** The token for a plain braid word, as in a shared link. */
+export function braidLink(n: number, word: number[]): string {
+  return `b-${n}-${word.map(enc).join("-") || "e"}`;
+}
+
+/**
+ * A valid record or null. A schema 1 record (n and word) is checked against the
+ * strand count and the ceilings, then converted to a token. Every token must
+ * parse exactly as a shared link would; strand and crossing counts are recomputed.
+ */
 export function validateKnot(raw: unknown): SavedKnot | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  const n = r.n;
-  if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > USER_MAX_STRANDS) return null;
-  if (!Array.isArray(r.word) || r.word.length > USER_MAX_CROSSINGS) return null;
-  const word: number[] = [];
-  for (const g of r.word) {
-    if (typeof g !== "number" || !Number.isInteger(g) || g === 0 || Math.abs(g) > n - 1) return null;
-    word.push(g);
+  let link: string;
+  if (typeof r.link === "string") {
+    if (!/^[A-Za-z0-9-]{1,120}$/.test(r.link)) return null;
+    link = r.link;
+  } else {
+    const n = r.n;
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > USER_MAX_STRANDS) return null;
+    if (!Array.isArray(r.word) || r.word.length > USER_MAX_CROSSINGS) return null;
+    const word: number[] = [];
+    for (const g of r.word) {
+      if (typeof g !== "number" || !Number.isInteger(g) || g === 0 || Math.abs(g) > n - 1) return null;
+      word.push(g);
+    }
+    link = braidLink(n, word);
   }
+  const parsed = fromHash(link);
+  if (!parsed) return null;
+  const built = parsed.cable?.on ? cable2(parsed.base.braid, parsed.cable.q) : parsed.base.braid;
   const t = typeof r.t === "string" && !Number.isNaN(Date.parse(r.t)) ? new Date(r.t).toISOString() : new Date(0).toISOString();
   const id = typeof r.id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(r.id) ? r.id : newId();
-  return { id, n, word, name: cleanText(r.name, NAME_MAX) || "untitled", note: cleanText(r.note, NOTE_MAX), t };
+  return { id, link, n: built.n, c: built.word.length, name: cleanText(r.name, NAME_MAX) || "untitled", note: cleanText(r.note, NOTE_MAX), t };
 }
 
 export function newId(): string {
@@ -57,7 +84,7 @@ export function newId(): string {
   return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const sameKnot = (a: SavedKnot, b: SavedKnot) => a.n === b.n && a.name === b.name && a.note === b.note && a.word.join(",") === b.word.join(",");
+const sameKnot = (a: SavedKnot, b: SavedKnot) => a.link === b.link && a.name === b.name && a.note === b.note;
 
 export interface MergeReport {
   added: number;
