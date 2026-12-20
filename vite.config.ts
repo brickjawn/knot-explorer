@@ -29,7 +29,7 @@ function serviceWorker(): Plugin {
   };
 }
 
-// base is set for GitHub Pages at https://brickjawn.github.io/knot-explorer/
+// base is set for GitHub Pages at https://crocboot.github.io/knot-explorer/
 export default defineConfig({
   base: "/knot-explorer/",
   define: { __PWA__: "true", __APP_VERSION__: JSON.stringify(appVersion) },

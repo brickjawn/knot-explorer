@@ -166,7 +166,7 @@ export class LibraryView {
   private exportFile(): void {
     if (!__PWA__) {
       // the claude.ai demo viewer can't hand out files
-      this.msg("Export needs the full site: brickjawn.github.io/knot-explorer");
+      this.msg("Export needs the full site: crocboot.github.io/knot-explorer");
       return;
     }
     const data = makeExport(this.deps.settings.value, this.lib);
@@ -218,7 +218,7 @@ export class LibraryView {
     const hint = this.q<HTMLElement>("#lib-hint");
     if (!this.canStore) {
       this.q<HTMLButtonElement>("#lib-form button").disabled = true;
-      hint.innerHTML = `Saving isn't available in this window. Open the <a href="https://brickjawn.github.io/knot-explorer/" target="_blank" rel="noopener">full site</a> to keep a library.`;
+      hint.innerHTML = `Saving isn't available in this window. Open the <a href="https://crocboot.github.io/knot-explorer/" target="_blank" rel="noopener">full site</a> to keep a library.`;
       list.innerHTML = "";
       return;
     }

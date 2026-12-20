@@ -29,12 +29,12 @@
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
   },
-  "homepage": "https://brickjawn.github.io/knot-explorer/",
+  "homepage": "https://crocboot.github.io/knot-explorer/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/brickjawn/knot-explorer.git"
+    "url": "git+https://github.com/crocboot/knot-explorer.git"
   },
   "bugs": {
-    "url": "https://github.com/brickjawn/knot-explorer/issues"
+    "url": "https://github.com/crocboot/knot-explorer/issues"
   }
 }

@@ -12,7 +12,7 @@ import { COMMON_NAMES, gen, genHTML, knotHTML, knotLabel } from "./format";
 import { PRESETS, State, Store } from "./store";
 import type { TableKnot } from "../engine/identify";
 
-const REPO = "https://github.com/brickjawn/knot-explorer";
+const REPO = "https://github.com/crocboot/knot-explorer";
 
 const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string) => root.querySelector<T>(sel)!;
 

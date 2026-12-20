@@ -1,9 +1,9 @@
 # Knot Explorer
 
-[![Test and deploy](https://github.com/brickjawn/knot-explorer/actions/workflows/pages.yml/badge.svg)](https://github.com/brickjawn/knot-explorer/actions/workflows/pages.yml)
+[![Test and deploy](https://github.com/crocboot/knot-explorer/actions/workflows/pages.yml/badge.svg)](https://github.com/crocboot/knot-explorer/actions/workflows/pages.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-1E3550.svg)](LICENSE)
 
-**Try it: https://brickjawn.github.io/knot-explorer/**
+**Try it: https://crocboot.github.io/knot-explorer/**
 
 An interactive knot theory explorer. A knot sits on screen as a smooth tube you can turn in your hands. Edit its braid word and watch the invariants respond: some change, some refuse to, and that difference is most of knot theory.
 
@@ -121,7 +121,7 @@ Still open:
 
 ## Reporting problems
 
-Use **Report a problem** at the bottom of the controls panel. It opens a GitHub issue with a link to the knot you were looking at, so the problem can be reproduced. Or open an [issue](https://github.com/brickjawn/knot-explorer/issues) directly.
+Use **Report a problem** at the bottom of the controls panel. It opens a GitHub issue with a link to the knot you were looking at, so the problem can be reproduced. Or open an [issue](https://github.com/crocboot/knot-explorer/issues) directly.
 
 ## Credits
 
