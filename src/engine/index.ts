@@ -6,6 +6,7 @@ import {
 import { alexander, conwayFromAlexander, determinantFromAlexander } from "./burau";
 import { BUDGET, jonesGate, signatureGate } from "./budget";
 import { Badge, Provenance, chiralityBadge } from "./chirality";
+import { ColoringSummary, computeColorings } from "./coloring";
 import { IdResult, KnotTable, identify } from "./identify";
 import { isSymmetric, jones } from "./jones";
 import { Laurent } from "./laurent";
@@ -29,6 +30,8 @@ export interface Readout {
   /** Conway polynomial, key = power of z. */
   conway: Laurent;
   det: bigint;
+  /** Exact Fox p-colorings for odd primes dividing det(K) (or det=0 links). */
+  colorings: ColoringSummary;
   /** (c - n + 2 - mu)/2, an upper bound; null for split braids. */
   genusBound: number | null;
   /** Exact values from the table, only while table provenance is intact. */
@@ -56,6 +59,8 @@ export function computeAll(b: Braid, prov: Provenance, opts: ComputeOptions = {}
   const A = alexander(b);
   const conway = conwayFromAlexander(A);
   const det = determinantFromAlexander(A);
+  const colorings = computeColorings(b, det, mu);
+  const linking = mu >= 2 ? linkingNumbers(b) : null;
 
   let J: Maybe<Laurent> = { status: "pending" };
   let S: Maybe<number> = { status: "pending" };
@@ -75,7 +80,10 @@ export function computeAll(b: Braid, prov: Provenance, opts: ComputeOptions = {}
 
   let id: IdResult | null = null;
   if (opts.table && phase === "full") {
-    id = identify({ mu, jones: jonesVal, conway, signature: sigVal, det }, opts.table);
+    id = identify(
+      { mu, jones: jonesVal, conway, signature: sigVal, det, split, linkingTotal: linking?.total ?? null },
+      opts.table,
+    );
   }
 
   const c = crossings(b);
@@ -86,10 +94,11 @@ export function computeAll(b: Braid, prov: Provenance, opts: ComputeOptions = {}
     mu,
     split,
     missingGenerators: missingGenerators(b),
-    linking: mu >= 2 ? linkingNumbers(b) : null,
+    linking,
     alexander: A,
     conway,
     det,
+    colorings,
     genusBound: split ? null : (c - b.n + 2 - mu) / 2,
     genusExact: prov.kind === "table" ? prov.genus : null,
     crossingNumberExact: prov.kind === "table" ? prov.crossingNumber : null,
@@ -104,6 +113,8 @@ export * from "./braid";
 export * from "./moves";
 export * from "./constructions";
 export * from "./chirality";
+export * from "./coloring";
+export * from "./families";
 export * from "./identify";
 export * from "./budget";
 export { Laurent } from "./laurent";

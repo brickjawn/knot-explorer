@@ -13,6 +13,7 @@
     "export": "python3 scripts/export_knotinfo.py",
     "build:bench": "vite build --config vite.bench.config.ts",
     "presets": "tsx scripts/precompute_presets.ts",
+    "silhouettes": "tsx scripts/build_silhouettes.ts",
     "build:single": "vite build --config vite.single.config.ts"
   },
   "dependencies": {

@@ -16,7 +16,9 @@ export const EXPLAIN: Record<string, string> = {
   det:
     "The determinant is |Δ(−1)|. It is always odd for a knot, and a knot can be Fox p-coloured (each arc gets a number mod p, with a rule at every crossing) exactly when the prime p divides it. The trefoil has determinant 3, which is why it is 3-colourable.",
   genus:
-    "The genus is the fewest handles a surface bounded by the knot needs. The Seifert surface built from this braid has genus (c − n + 2 − μ)/2, which is an upper bound; the exact value is shown only for a table knot loaded as a preset.",
+    "The 3-genus g is the fewest handles an orientable surface bounded by the knot needs. Seifert's algorithm on this braid gives the diagram genus bound g ≤ (c − n + 2 − μ)/2; the exact genus is only shown when table provenance is intact.",
+  pcolor:
+    "A Fox p-coloring assigns colors mod p to diagram arcs so that 2·over ≡ under₁ + under₂ (mod p) at every crossing. Non-trivial colorings exist for an odd prime p if and only if p divides det(K). Only dividing primes are listed.",
   chirality:
     "A knot is chiral if no motion turns it into its mirror image. σ ≠ 0 or an asymmetric Jones polynomial proves it. Amphicheiral is only shown when the table says so, or for K # mirror(K), which is amphicheiral by construction. Symmetric invariants alone never prove amphicheirality, so those knots read Unresolved.",
   id:

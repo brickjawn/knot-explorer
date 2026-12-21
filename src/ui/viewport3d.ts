@@ -14,6 +14,8 @@ export const PALETTE = ["#1E3550", "#B5562D", "#6B7A3A", "#6E4A6B", "#2F6F73", "
 export interface DrawSpec {
   components: Float32Array[];
   colors: string[];
+  /** Optional per-control-point CSS hex colors for each component (used by 3D Fox p-color arcs). */
+  pointColors?: string[][] | null;
   /** Highlighted component strands drawn thinner (cable mode keeps the companion as a ghost). */
   ghost?: Float32Array[];
   surface?: { positions: Float32Array; indices: Uint32Array } | null;
@@ -137,9 +139,12 @@ export class Viewport3D {
     if (this.last) this.draw({ ...this.last, refit: false });
   }
 
-  /** Same geometry, new colours (a theme or palette change). */
-  recolor(colors: string[]): void {
-    if (this.last) this.draw({ ...this.last, colors, refit: false });
+  /** Same geometry, new colours (a theme, palette, or p-color arc change). */
+  recolor(colors: string[], pointColors?: string[][] | null): void {
+    if (this.last) {
+      const next = pointColors === undefined ? this.last.pointColors : pointColors;
+      this.draw({ ...this.last, colors, pointColors: next, refit: false });
+    }
   }
 
   setTube(radius: number): void {
@@ -157,6 +162,16 @@ export class Viewport3D {
     return m;
   }
 
+  private vertexColorMaterial(): MeshStandardMaterial {
+    const k = "__vertex_colors__";
+    let m = this.materials.get(k);
+    if (!m) {
+      m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.44, metalness: 0.02 });
+      this.materials.set(k, m);
+    }
+    return m;
+  }
+
   private clear(): void {
     for (const c of [...this.knot.children]) {
       this.knot.remove(c);
@@ -164,13 +179,45 @@ export class Viewport3D {
     }
   }
 
-  private tubeMesh(pts: Float32Array, radius: number, color: string, opacity = 1): Mesh {
+  private tubeMesh(pts: Float32Array, radius: number, color: string, opacity = 1, pointColors?: string[]): Mesh {
     const m = pts.length / 3;
     const vecs: Vector3[] = [];
     for (let i = 0; i < m; i++) vecs.push(new Vector3(pts[3 * i], pts[3 * i + 1], pts[3 * i + 2]));
     const curve = new CatmullRomCurve3(vecs, true, "centripetal");
-    const geo = new TubeGeometry(curve, Math.min(2400, Math.max(64, m * this.look.perPoint)), radius, this.look.radial, true);
-    const mesh = new Mesh(geo, this.material(color, opacity));
+    const tubularSegments = Math.min(2400, Math.max(64, m * this.look.perPoint));
+    const radialSegments = this.look.radial;
+    const geo = new TubeGeometry(curve, tubularSegments, radius, radialSegments, true);
+    let mat: MeshStandardMaterial;
+    if (pointColors && pointColors.length === m && opacity === 1) {
+      const ringVerts = radialSegments + 1;
+      const totalVerts = (tubularSegments + 1) * ringVerts;
+      const colBuf = new Float32Array(totalVerts * 3);
+      const parsed = new Map<string, Color>();
+      const getCol = (hex: string) => {
+        let c = parsed.get(hex);
+        if (!c) {
+          c = new Color(hex);
+          parsed.set(hex, c);
+        }
+        return c;
+      };
+      for (let t = 0; t <= tubularSegments; t++) {
+        const idx = Math.floor(((t % tubularSegments) / tubularSegments) * m) % m;
+        const c = getCol(pointColors[idx]);
+        const base = t * ringVerts * 3;
+        for (let r = 0; r < ringVerts; r++) {
+          const off = base + r * 3;
+          colBuf[off] = c.r;
+          colBuf[off + 1] = c.g;
+          colBuf[off + 2] = c.b;
+        }
+      }
+      geo.setAttribute("color", new BufferAttribute(colBuf, 3));
+      mat = this.vertexColorMaterial();
+    } else {
+      mat = this.material(color, opacity);
+    }
+    const mesh = new Mesh(geo, mat);
     mesh.castShadow = opacity === 1 && this.look.shadows;
     return mesh;
   }
@@ -180,7 +227,9 @@ export class Viewport3D {
     this.last = spec;
     this.clear();
     const thin = spec.ghost && spec.ghost.length ? 0.55 : 1;
-    spec.components.forEach((c, i) => this.knot.add(this.tubeMesh(c, this.tube * thin, spec.colors[i % spec.colors.length])));
+    spec.components.forEach((c, i) =>
+      this.knot.add(this.tubeMesh(c, this.tube * thin, spec.colors[i % spec.colors.length], 1, spec.pointColors?.[i])),
+    );
     for (const g of spec.ghost ?? []) this.knot.add(this.tubeMesh(g, this.tube * 0.35, this.look.ghost, 0.35));
     if (spec.surface) {
       const geo = new BufferGeometry();

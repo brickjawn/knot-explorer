@@ -119,6 +119,46 @@ export function paletteFor(s: Pick<Settings, "theme" | "palette">): readonly str
   return PALETTES_BY_THEME[s.theme][s.palette];
 }
 
+/** High-contrast distinct arc colors for Fox p-colorings in 3D view. */
+const FOX_BASE: Record<Theme, Record<PaletteKind, readonly string[]>> = {
+  light: {
+    standard: ["#C83E2B", "#1D5FB8", "#2B8A3E", "#8A3AB9", "#D97706", "#0D7D82", "#B8296B"],
+    colorblind: ["#D55E00", "#0072B2", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#333333"],
+  },
+  dark: {
+    standard: ["#F97066", "#60A5FA", "#4ADE80", "#C084FC", "#FBBF24", "#2DD4BF", "#F472B6"],
+    colorblind: ["#FB923C", "#56B4E9", "#34D399", "#F472B6", "#FACC15", "#93C5FD", "#E2E8F0"],
+  },
+  contrast: {
+    standard: ["#B81400", "#0044AA", "#006622", "#6A0099", "#9A4E00", "#005E66", "#99004D"],
+    colorblind: ["#B83800", "#004B87", "#006644", "#8A1D6B", "#8A5600", "#006E99", "#000000"],
+  },
+};
+
+export function foxArcPalette(s: Pick<Settings, "theme" | "palette">, p: number): string[] {
+  const base = FOX_BASE[s.theme][s.palette];
+  if (p <= base.length) return base.slice(0, p);
+  const out = [...base];
+  const dark = s.theme === "dark";
+  const l = dark ? 68 : s.theme === "contrast" ? 34 : 44;
+  const sat = s.theme === "contrast" ? 90 : 74;
+  for (let i = base.length; i < p; i++) {
+    const hue = Math.round(((i * 137.508) % 360));
+    out.push(hslToHex(hue, sat, l));
+  }
+  return out;
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const sl = s / 100;
+  const ll = l / 100;
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = sl * Math.min(ll, 1 - ll);
+  const f = (n: number) => ll - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  const hex = (x: number) => Math.round(255 * x).toString(16).padStart(2, "0");
+  return `#${hex(f(0))}${hex(f(8))}${hex(f(4))}`;
+}
+
 // ---------- storage ----------
 
 export const SETTINGS_KEY = "knot-explorer:settings:v1";

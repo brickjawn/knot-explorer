@@ -22,15 +22,28 @@ export interface Base {
   label?: string;
 }
 
+export interface DrawerState {
+  open: boolean;
+  primary: string | null;
+  compare: string | null;
+  pickingCompare?: boolean;
+}
+
 export interface State {
   base: Base;
   cable: { on: boolean; q: number };
   seifert: boolean;
+  pColor: boolean;
   view: "3d" | "2d";
-  density: 0 | 1 | 2;
+  mode: "workbench" | "table";
+  railOpen: boolean;
+  /** Legacy compatibility field (kept optional for tests/resume). */
+  density?: 0 | 1 | 2;
   tube: number;
   selected: { kind: "chip"; index: number } | { kind: "gap"; index: number } | null;
   lastKind: "isotopy" | "edit" | "mirror" | "load" | null;
+  highlightedKnots: string[];
+  drawer: DrawerState;
 }
 
 export interface PresetRecord {
@@ -61,8 +74,15 @@ export class Store {
   private past: Array<Pick<State, "base" | "cable">> = [];
   private future: Array<Pick<State, "base" | "cable">> = [];
 
-  constructor(initial: State) {
-    this.state = initial;
+  constructor(initial: Partial<State> & Pick<State, "base" | "cable" | "seifert" | "view" | "tube" | "selected" | "lastKind">) {
+    this.state = {
+      mode: "workbench",
+      pColor: false,
+      railOpen: true,
+      highlightedKnots: [],
+      drawer: { open: false, primary: null, compare: null, pickingCompare: false },
+      ...initial,
+    };
   }
 
   subscribe(f: Listener): void {
@@ -180,14 +200,47 @@ export class Store {
   setSeifert(on: boolean): void {
     this.set({ seifert: on });
   }
+  setPColor(on: boolean): void {
+    this.set({ pColor: on });
+  }
   setView(v: "3d" | "2d"): void {
     this.set({ view: v });
   }
+  setMode(mode: "workbench" | "table"): void {
+    this.set({ mode });
+  }
+  setRailOpen(open: boolean): void {
+    this.set({ railOpen: open });
+  }
+  toggleRail(): void {
+    this.set({ railOpen: !this.state.railOpen });
+  }
+  highlightOnTable(names: string[]): void {
+    this.set({ mode: "table", highlightedKnots: [...names] });
+  }
+  clearHighlights(): void {
+    if (this.state.highlightedKnots.length) this.set({ highlightedKnots: [] });
+  }
+  openDrawer(primary: string, compare: string | null = null): void {
+    this.set({ drawer: { open: true, primary, compare, pickingCompare: false } });
+  }
+  setCompare(compare: string | null): void {
+    if (!this.state.drawer.open) return;
+    this.set({ drawer: { ...this.state.drawer, compare, pickingCompare: false } });
+  }
+  setPickingCompare(picking: boolean): void {
+    if (!this.state.drawer.open) return;
+    this.set({ drawer: { ...this.state.drawer, pickingCompare: picking } });
+  }
+  closeDrawer(): void {
+    if (!this.state.drawer.open) return;
+    this.set({ drawer: { open: false, primary: null, compare: null, pickingCompare: false } });
+  }
   cycleDensity(): void {
-    this.set({ density: ((this.state.density + 1) % 3) as 0 | 1 | 2 });
+    this.set({ railOpen: !this.state.railOpen });
   }
   setDensity(d: 0 | 1 | 2): void {
-    this.set({ density: d });
+    this.set({ density: d, railOpen: d > 0 });
   }
   setTube(t: number): void {
     this.set({ tube: t });

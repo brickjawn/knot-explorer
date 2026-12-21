@@ -3,6 +3,7 @@
 // as plain arrays and strings.
 
 import type { Readout, Maybe } from "../engine/index";
+import type { ColoringSummary, PrimeColoring } from "../engine/coloring";
 import { Laurent } from "../engine/laurent";
 import type { Provenance } from "../engine/chirality";
 import type { KnotTableJson } from "../engine/identify";
@@ -22,10 +23,20 @@ export type WireMaybe<T> =
   | { status: "skipped"; reason: "strands" | "budget" }
   | { status: "pending" };
 
-export interface WireReadout extends Omit<Readout, "alexander" | "conway" | "det" | "jones"> {
+export interface WirePrimeColoring extends Omit<PrimeColoring, "total"> {
+  total: string;
+}
+
+export interface WireColoringSummary {
+  primes: WirePrimeColoring[];
+  unboundedZeroDet: boolean;
+}
+
+export interface WireReadout extends Omit<Readout, "alexander" | "conway" | "det" | "jones" | "colorings"> {
   alexander: WirePoly;
   conway: WirePoly;
   det: string;
+  colorings: WireColoringSummary;
   jones: WireMaybe<WirePoly>;
 }
 
@@ -35,13 +46,21 @@ export function readoutToWire(r: Readout): WireReadout {
     alexander: toWire(r.alexander),
     conway: toWire(r.conway),
     det: r.det.toString(),
+    colorings: {
+      unboundedZeroDet: r.colorings.unboundedZeroDet,
+      primes: r.colorings.primes.map((x) => ({ ...x, total: x.total.toString() })),
+    },
     jones: r.jones.status === "ok" ? { status: "ok", value: toWire(r.jones.value) } : r.jones,
   };
 }
 
 export function readoutFromWire(w: WireReadout): Readout {
   const jones: Maybe<Laurent> = w.jones.status === "ok" ? { status: "ok", value: fromWire(w.jones.value) } : w.jones;
-  return { ...w, alexander: fromWire(w.alexander), conway: fromWire(w.conway), det: BigInt(w.det), jones };
+  const colorings: ColoringSummary = {
+    unboundedZeroDet: w.colorings.unboundedZeroDet,
+    primes: w.colorings.primes.map((x) => ({ ...x, total: BigInt(x.total) })),
+  };
+  return { ...w, alexander: fromWire(w.alexander), conway: fromWire(w.conway), det: BigInt(w.det), colorings, jones };
 }
 
 export type ToWorker =

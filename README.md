@@ -5,73 +5,85 @@
 
 **Try it: https://crocboot.github.io/knot-explorer/**
 
-An interactive knot theory explorer. A knot sits on screen as a smooth tube you can turn in your hands. Edit its braid word and watch the invariants respond: some change, some refuse to, and that difference is most of knot theory.
+An interactive knot theory studio and Periodic Table of Knots. A knot sits on a full-bleed 3D canvas as a smooth tube you can turn in your hands. Edit its braid word and watch the invariants respond: some change, some refuse to, and that difference is most of knot theory.
 
-![The trefoil in the 3D view, with its invariants in the corner](docs/img/desktop-trefoil.png)
+![The trefoil in the full-bleed 3D studio workbench, with the live Identify pill, layer chips, bottom-left invariants HUD, and collapsible inspector rail](docs/img/desktop-trefoil.png)
 
 ## Features
 
-- **18 curated knots** from the unknot to the Conway knot, **every prime knot up to 12 crossings** (2,978 of them), and the **torus family T(p, q)** on two sliders.
-- **Braid editing.** Tap a crossing and the app offers only the moves that apply there:
-  - Green moves are isotopies: braid relations, cancelling a pair, conjugation, adding or removing a strand. They change the picture but never the knot, and the readout says so.
-  - Orange edits change the knot: flip, insert or delete a crossing, or mirror.
-- **Live invariants:**
-  - Alexander and Conway polynomials, Jones polynomial, signature, determinant, and a genus bound.
-  - Linking numbers for links.
-  - A chirality badge that only claims what it can prove.
-  - Identification against the knot table, which reports "invariants match", never "this is".
-- **Constructions:**
-  - Connected sums, including the square knot as K # mirror(K).
-  - (2, q) cables drawn around the knot with the correct framing.
-  - Seifert surfaces from Seifert's algorithm.
+- **Full-bleed 3D studio & Periodic Table switcher.** A slim top bar switches between **Workbench** and **Periodic Table**, with global **Quick-Jump search** (`/` or `Ctrl+K`) across all **2,978 prime knots up to 12 crossings**, plus 1-click theme switching and settings.
+- **Periodic Table of Knots (`0–9` crossings, 85 silhouette tiles):**
+  - Minimal precomputed knot silhouettes with over/under crossing gaps on every tile.
+  - A dedicated visual column gap separates the non-alternating knots `8₁₉–8₂₁` (row 8) and `9₄₂–9₄₉` (row 9) from the alternating block.
+  - Four high-contrast interactive lenses tuned for both Paper and Calm Dark themes: **Family** (Unknot, Torus, Twist, Alternating, Non-alternating), **Chirality**, **Fox *p*-coloring**, and **Heatmap** (`det(K)`, `|σ|`, genus `g`, braid index).
+  - An expandable **10–12 crossings explorer** below row 9 covers the remaining 2,893 prime knots.
+- **Slide-over Knot Cards & side-by-side `+ Compare`:**
+  - Click any table tile, Identify match, or Quick-Jump hit to open a stat-card drawer with silhouette, invariants, Fox *p*-colorings, `Δ(t)`, `∇(z)`, `V(t)`, and minimal braid word.
+  - Click **`+ Compare`** to split the drawer into two side-by-side cards (for example `5₁` vs `5₂`, or `5₁` vs `10₁₃₂`) with `=` / `≠` row diffing.
+- **Independent 3D view layers:**
+  - Toggle **`Seifert surface`** and **`p-color arcs`** independently—or together—directly on the 3D canvas.
+- **Live 4-outcome Identify pill:**
+  - Floating top-left in the Workbench, classifying live braids into **Prime**, **Composite** (connected-sum factorizations such as the square knot `3₁ # mirror 3₁` and granny knot `3₁ # 3₁`), **Link**, or **Unresolved**.
+  - Expands an inline popover with actions to **Highlight on Table**, open a **Knot Card**, or **Compare** candidates/factors. Identification always reports *"invariants match"*, never *"this is"*.
+- **Collapsible right-hand inspector rail:**
+  - Interactive braid word strip and text loader (`1,1,-2` or `s1 s1 S2`).
+  - Single-row green equivalence moves (**Twist R1**, **Poke R2**, **Slide R3**, **Rotate**) and single-row orange edits (**Flip**, **Delete**, **Insert**, **Mirror**), with compact inline hover/focus hints when a move is unavailable.
+  - Collapsible sections for **Torus `T(p, q)` & Presets**, **Constructions** (connected sum, `K # mirror K`, `(2, q)` cables), **Display** thickness, and **Saved Knots**.
+- **Floating bottom-left invariants HUD:**
+  - Chirality badge (claiming only what it can prove), diagram counts, Alexander `Δ(t)` and Conway `∇(z)`, Jones `V(t)`, signature `σ`, determinant `det`, dividing-primes-only **Fox *p*-colorings** (e.g. `p = 3 (9 colorings)`), linking numbers for links, and a clearly labeled **diagram genus bound** `g ≤ …`.
 - **2D braid diagram** alongside the 3D view, with colour and dash patterns for link components. Pinch, drag and scroll to zoom and move.
-- **Shareable links:** the address bar always holds the current knot.
-- **Your knots:** save knots with a name and a note, export them with your settings as JSON, and import them on another device. Only the braid word is stored; every invariant is recomputed when a knot opens.
-- **Settings:** light, calm dark and high-contrast themes, a colourblind-safe palette, text size, 3D quality, and advanced math limits, each with a hard ceiling.
-- **Works offline and installs as an app.** The app picks up where you left off, and a new version waits for you to tap Reload.
-- **Works on phones:** the controls fold into a bottom sheet.
+- **Shareable links & Saved Knots:** the address bar always holds the current knot. Save knots with a name and note, export/import as JSON, and install offline as a PWA.
+- **Themes & accessibility:** Paper (light), Calm Dark, and High Contrast themes, a colourblind-safe palette, text scaling, 3D quality, and math ceilings. On phones, the inspector folds into a bottom sheet.
 
-| Cable | Seifert surface | Braid diagram |
-|---|---|---|
-| ![(2,5) cable of the trefoil](docs/img/cable.png) | ![Seifert surface of the knot 5₂](docs/img/seifert.png) | ![Braid diagram of the trefoil](docs/img/diagram.png) |
+| Periodic Table (`0–9` crossings) | Seifert surface + *p*-color arcs |
+|---|---|
+| ![Periodic Table of Knots with silhouettes and non-alternating gap](docs/img/periodic-table.png) | ![Seifert surface and Fox 7-colored arcs on 5₂](docs/img/seifert.png) |
+
+| `(2, 5)` cable of the trefoil | 2D braid diagram |
+|---|---|
+| ![(2,5) cable of the trefoil](docs/img/cable.png) | ![Braid diagram of the trefoil](docs/img/diagram.png) |
 
 ## Controls
 
 | Control | What it does |
 |---|---|
+| `Workbench` / `Periodic Table` | Switch between the full-bleed 3D/2D studio and the 85-knot atlas |
+| Search box, `/` or `Ctrl+K` | Quick-Jump search across all 2,978 prime knots by name, common name, `T(p,q)`, or `det=N` |
+| Theme button (`☀`/`☾`/`◐`), Settings `,` | Cycle Paper / Calm Dark / High Contrast themes, or open full settings |
 | Drag, pinch, scroll (3D view) | Orbit and zoom |
-| 3D / 2D | Switch between the tube and the braid diagram |
-| Pinch, drag, scroll (2D view) | Zoom and move the diagram; Fit, double-click, or 0 shows the whole diagram centred; + and − zoom |
-| Settings button, or , | Themes, colours, text size, quality, limits, install |
-| Your knots | Save, open, delete (with undo), export, import |
-| ‹ › or Ctrl+← / Ctrl+→ | Previous or next preset |
-| Simple / Advanced / Full, or H | Detail level: just the knot; plus controls; plus invariants and constructions |
-| Knots list, Browse every knot | Load a curated preset or any table knot |
-| p, q sliders | Torus knot or link T(p, q) |
-| Chips σᵢ | Select a crossing; the tray below shows the valid moves |
-| + between chips | Insert a crossing, or add a strand at the end (a Markov stabilization) |
-| rotate ⟲ ⟳, + strand, − strand | Conjugation, stabilization, destabilization |
-| mirror, undo, redo (Ctrl+Z, Ctrl+Shift+Z) | Mirror image and history |
-| Braid word field | Type `1,1,-2` or `s1 s1 S2` (capital S is the inverse); `n=4; ...` sets the strand count |
-| Connected sum, K # mirror K | Sum with a preset, or with the knot's own mirror |
-| (2, q) cable, q slider | Cable the current knot |
-| Seifert surface | Show the surface from Seifert's algorithm |
-| i | A two-line explanation of that quantity |
+| `3D` / `2D`, `Fit` (`0`), `+` / `−` | Switch between the 3D tube and pan/zoom 2D braid diagram |
+| `Seifert surface`, `p-color arcs` | Toggle 3D layers independently (or together) over the knot |
+| Top-left Identify pill | Open inline popover for Prime, Composite, Link, or Unresolved matches with Table & Knot Card actions |
+| `›` / `‹` or `]` | Collapse or expand the right-hand inspector rail (100% full-bleed canvas when collapsed) |
+| `‹ ›` or `Ctrl+←` / `Ctrl+→` | Previous or next curated preset |
+| Crossing chips `σᵢ` & `+` gaps | Select a crossing or insertion position in the braid word |
+| `Twist R1`, `Poke R2`, `Slide R3`, `Rotate` | Green isotopy moves (preserve knot type and invariants) |
+| `Flip`, `Delete`, `Insert`, `Mirror` | Orange edit moves (change the knot or mirror it) |
+| `Undo`, `Redo` (`Ctrl+Z`, `Ctrl+Shift+Z`) | Step through edit history |
+| Braid word field | Type `1,1,-2` or `s1 s1 S2` (capital `S` is the inverse); `n=4; ...` sets strand count |
+| `p`, `q` sliders | Torus knot or link `T(p, q)` |
+| `Add as connected sum`, `K # mirror K`, `(2, q) cable` | Connected sums and framed cables |
+| Table tile click / `+ Compare` | Open the slide-over Knot Card drawer; split side-by-side to compare any two knots |
+| `i` | A two-line explanation of that invariant |
 
 ## How it works
 
 Everything is derived from one braid word.
 
-- **Jones polynomial:** the Kauffman bracket, computed as a Temperley-Lieb state. This is skipped for very wide braids, using a fixed cost estimate so every device makes the same call.
-- **Alexander and Conway:** the reduced Burau matrix, with the exact Conway normalization for knots and links.
+- **Jones polynomial:** the Kauffman bracket, computed as a Temperley-Lieb state. Skipped for very wide braids using a fixed cost estimate so every device makes the same call.
+- **Alexander and Conway:** the reduced Burau matrix, with exact Conway normalization for knots and links.
 - **Signature:** the Seifert matrix of the braid's canonical surface (J. Collins' algorithm), with exact integer arithmetic.
+- **Fox *p*-colorings:** exact Gaussian elimination over $\mathbb{F}_p$ on $(M_\beta - I) \bmod p$ for every odd prime dividing $\det(K)$, returning exact total coloring counts ($p^{\text{nullity}}$) and per-vertex arc color assignments for the 3D `p-color arcs` layer.
+- **4-outcome identification:** matches prime knots up to 12 crossings, checks 2- and 3-factor composite connected sums using multiplicative invariants ($\Delta$, $V$, $\det$) and additive signature ($\sigma$), recognizes classic links, and reports honest unresolved states.
 - **3D shape:**
   - The closed braid is laid out on a cylinder, then relaxed by a guarded energy descent.
-  - No point moves more than 0.4 of the smallest gap between strands in one step, so strands can never pass through each other.
-  - The invariants and the relaxation run in Web Workers.
+  - No point moves more than `0.4` of the smallest gap between strands in one step, so strands can never pass through each other.
+  - Both invariants and relaxation run in Web Workers.
 
 **Correctness is tested, not assumed.** At build time the engine recomputes Jones, Conway, signature and determinant for all 2,978 KnotInfo knots up to 12 crossings, and any mismatch fails the build. The test suite also covers:
 - The Conway and Jones skein relations.
+- Fox *p*-coloring nullity, crossing congruences, composite coloring counts, and isotopy invariance.
+- 4-outcome identification (prime, composite, link, unresolved) and Periodic Table silhouettes.
 - Seifert's cable formula and Litherland's cable signature.
 - Isotopy invariance on random braids.
 - Geometric checks that the 3D picture has the same handedness as the math.
@@ -84,27 +96,29 @@ Requires Node 20 or later.
 npm ci
 npm run dev            # http://localhost:5173/knot-explorer/
 npm test               # all tests, including the 2,978-knot check
+npm run typecheck      # tsc --noEmit
 npm run build          # static site in dist/
 npm run build:single   # one self-contained HTML file in dist-single/
 ```
 
-The knot table is committed, so Python is only needed to refresh it from KnotInfo:
+The knot table, preset curves, and Periodic Table silhouettes are committed, so regeneration scripts are only needed after data updates:
 
 ```sh
 pip install database_knotinfo   # or, on Arch-based systems: pacman -S python-database-knotinfo
 npm run export                  # data/knotinfo_raw.json
 npm run table                   # convention check, writes src/data/table.json
 npm run presets                 # relaxed shapes for the curated presets
+npm run silhouettes             # 85 SVG knot silhouettes (0–9 crossings) in src/data/silhouettes.json
 ```
 
 ### Project layout
 
 ```
-src/engine/     math: braids, moves, Burau, Jones, Seifert matrix, chirality, identification
+src/engine/     math: braids, moves, Burau, Jones, Seifert matrix, Fox p-colorings, families, chirality, 4-outcome identification
 src/geometry/   3D layout, relaxation, torus curves, cables, Seifert surface mesh
-src/worker/     invariants and geometry workers
-src/ui/         three.js view, 2D diagram, panel, readout, app state
-scripts/        KnotInfo export, convention check, preset precompute
+src/worker/     invariants and geometry Web Workers
+src/ui/         three.js studio view, 2D diagram, inspector rail, Periodic Table, Identify popover, Knot Card + Compare drawer, Quick-Jump search
+scripts/        KnotInfo export, convention check, preset & silhouette precompute
 tests/          Vitest suites
 docs/           convention exceptions, screenshots
 ```
@@ -121,7 +135,7 @@ Still open:
 
 ## Reporting problems
 
-Use **Report a problem** at the bottom of the controls panel. It opens a GitHub issue with a link to the knot you were looking at, so the problem can be reproduced. Or open an [issue](https://github.com/crocboot/knot-explorer/issues) directly.
+Use **Report a problem** at the bottom of the inspector rail. It opens a GitHub issue with a link to the knot you were looking at, so the problem can be reproduced. Or open an [issue](https://github.com/crocboot/knot-explorer/issues) directly.
 
 ## Credits
 

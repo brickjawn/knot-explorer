@@ -1,4 +1,9 @@
-// Knot identification by table lookup.
+// Knot identification by table lookup with 4 explicit outcomes:
+//   - "prime":      matches prime table knot(s) up to 12 crossings
+//   - "composite":  matches connected-sum product of prime knots (e.g. 3_1 # mirror 3_1)
+//   - "link":       multi-component link (mu >= 2), with classic link recognition
+//   - "unresolved": single-component knot with no prime (<=12c) or composite match
+//
 // Results always read "Invariants match ...": the table stops at 12 crossings,
 // so a match is evidence, not proof.
 
@@ -23,12 +28,26 @@ export interface KnotTableJson {
   knots: TableKnot[];
 }
 
+interface SignedFactor {
+  name: string;
+  polarity: "same" | "mirror" | "amphicheiral";
+  c: number;
+  d: bigint;
+  s: number;
+  C: Laurent;
+  J: Laurent;
+}
+
 export interface KnotTable {
   knots: TableKnot[];
   byName: Map<string, TableKnot>;
   full: Map<string, TableKnot[]>; // Jones | Conway | signature
   weak: Map<string, TableKnot[]>; // Conway | signature | det
   weakest: Map<string, TableKnot[]>; // Conway | det
+  /** Signed prime factors (c <= 9 plus det=1 knots) used for composite identification. */
+  factors: SignedFactor[];
+  /** Small prime factors (c <= 5) for 3-factor composite checks. */
+  smallFactors: SignedFactor[];
 }
 
 /** KnotInfo "11n_34" -> "11n34"; Rolfsen names like "5_2" stay as they are. */
@@ -49,6 +68,11 @@ function laurentDense(p: Laurent): number[] {
   return out;
 }
 
+function laurentFromDense(d: number[]): Laurent {
+  if (d.length <= 1) return Laurent.zero();
+  return Laurent.fromArray(d[0], d.slice(1));
+}
+
 function push(m: Map<string, TableKnot[]>, k: string, v: TableKnot) {
   const a = m.get(k);
   if (a) a.push(v);
@@ -56,13 +80,46 @@ function push(m: Map<string, TableKnot[]>, k: string, v: TableKnot) {
 }
 
 export function buildTable(json: KnotTableJson): KnotTable {
-  const t: KnotTable = { knots: json.knots, byName: new Map(), full: new Map(), weak: new Map(), weakest: new Map() };
+  const factors: SignedFactor[] = [];
+  const smallFactors: SignedFactor[] = [];
+  const t: KnotTable = {
+    knots: json.knots,
+    byName: new Map(),
+    full: new Map(),
+    weak: new Map(),
+    weakest: new Map(),
+    factors,
+    smallFactors,
+  };
   for (const k of json.knots) {
     t.byName.set(k.name, k);
     const C = denseKey(k.C);
     push(t.full, `${denseKey(k.J)}|${C}|${k.s}`, k);
     push(t.weak, `${C}|${k.s}|${k.d}`, k);
     push(t.weakest, `${C}|${k.d}`, k);
+
+    if (k.c > 0 && (k.c <= 9 || k.d === 1)) {
+      const Cpoly = laurentFromDense(k.C);
+      const Jpoly = laurentFromDense(k.J);
+      const amph = isAmphicheiralSymmetry(symmetryOf(k));
+      const d = BigInt(k.d);
+      const fSame: SignedFactor = { name: k.name, polarity: amph ? "amphicheiral" : "same", c: k.c, d, s: k.s, C: Cpoly, J: Jpoly };
+      factors.push(fSame);
+      if (k.c <= 5) smallFactors.push(fSame);
+      if (!amph) {
+        const fMir: SignedFactor = {
+          name: k.name,
+          polarity: "mirror",
+          c: k.c,
+          d,
+          s: -k.s,
+          C: Cpoly,
+          J: Jpoly.mapExp((e) => -e),
+        };
+        factors.push(fMir);
+        if (k.c <= 5) smallFactors.push(fMir);
+      }
+    }
   }
   return t;
 }
@@ -79,6 +136,8 @@ export interface IdQuery {
   conway: Laurent;
   signature: number | null;
   det: bigint;
+  split?: boolean;
+  linkingTotal?: number | null;
 }
 
 export type Polarity = "same" | "mirror" | "either" | "amphicheiral";
@@ -88,10 +147,28 @@ export interface IdCandidate {
   polarity: Polarity;
 }
 
+export interface CompositeCandidate {
+  factors: IdCandidate[];
+  /** Recognizable common name when applicable (e.g., "square knot", "granny knot"). */
+  label?: string;
+}
+
+export interface LinkInfo {
+  mu: number;
+  split: boolean;
+  lkTotal: number | null;
+  matchedName: string | null;
+}
+
+export type IdOutcome = "prime" | "composite" | "link" | "unresolved";
+
 export interface IdResult {
   status: "match" | "no-match" | "not-a-knot";
+  outcome: IdOutcome;
   strength: "full" | "weak" | "weakest" | null;
   candidates: IdCandidate[];
+  composites: CompositeCandidate[];
+  linkInfo?: LinkInfo;
   summary: string;
 }
 
@@ -103,15 +180,115 @@ function jonesPlain(p: Laurent): Laurent {
   });
 }
 
+function identifyLink(q: IdQuery): IdResult {
+  const split = Boolean(q.split);
+  const lkTotal = q.linkingTotal ?? null;
+  let matchedName: string | null = null;
+  if (q.mu === 2) {
+    if (split && q.conway.isZero() && q.det === 0n) {
+      matchedName = "2-component unlink (split)";
+    } else if (!split && q.det === 2n && q.conway.equals(Laurent.mono(1, 1n)) && lkTotal !== null && Math.abs(lkTotal) === 1) {
+      matchedName = lkTotal > 0 ? "Hopf link T(2, 2)" : "mirror Hopf link T(2, −2)";
+    } else if (!split && q.det === 2n && q.conway.equals(Laurent.mono(1, -1n)) && lkTotal !== null && Math.abs(lkTotal) === 1) {
+      matchedName = "Hopf link T(2, −2)";
+    } else if (!split && q.det === 4n && lkTotal !== null && Math.abs(lkTotal) === 2) {
+      matchedName = lkTotal > 0 ? "Solomon link T(2, 4)" : "mirror Solomon link T(2, −4)";
+    } else if (!split && q.det === 8n && lkTotal === 0) {
+      matchedName = "Whitehead link candidate (lk = 0, det = 8)";
+    }
+  } else if (q.mu === 3 && !split && q.det === 0n && lkTotal === 0 && q.conway.equals(Laurent.mono(4, 1n))) {
+    matchedName = "Borromean rings candidate";
+  }
+
+  const lkText = lkTotal !== null ? `, total lk = ${Number.isInteger(lkTotal) ? lkTotal : `${lkTotal * 2}/2`}` : "";
+  const summary = matchedName
+    ? `Invariants match ${matchedName} (${q.mu} components${lkText})`
+    : `${q.mu}-component ${split ? "split " : ""}link${lkText}`;
+
+  return {
+    status: "not-a-knot",
+    outcome: "link",
+    strength: null,
+    candidates: [],
+    composites: [],
+    linkInfo: { mu: q.mu, split, lkTotal, matchedName },
+    summary,
+  };
+}
+
+function compositeLabel(factors: IdCandidate[]): string | undefined {
+  if (factors.length === 2 && factors[0].name === "3_1" && factors[1].name === "3_1") {
+    if (factors[0].polarity !== factors[1].polarity) return "square knot";
+    return "granny knot";
+  }
+  return undefined;
+}
+
+function findComposites(q: IdQuery, Jp: Laurent | null, table: KnotTable): CompositeCandidate[] {
+  const out: CompositeCandidate[] = [];
+  const seen = new Set<string>();
+  const fs = table.factors;
+
+  const pushComp = (list: SignedFactor[]) => {
+    const factors: IdCandidate[] = list.map((f) => ({ name: f.name, polarity: f.polarity }));
+    const key = factors.map((f) => `${f.name}:${f.polarity}`).join("#");
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ factors, label: compositeLabel(factors) });
+  };
+
+  // 2-factor connected sums
+  for (let i = 0; i < fs.length; i++) {
+    const a = fs[i];
+    if (a.d !== 0n && q.det % a.d !== 0n) continue;
+    for (let j = i; j < fs.length; j++) {
+      const b = fs[j];
+      if (a.d * b.d !== q.det) continue;
+      if (q.signature !== null && a.s + b.s !== q.signature) continue;
+      if (!a.C.mul(b.C).equals(q.conway)) continue;
+      if (Jp !== null && !a.J.mul(b.J).equals(Jp)) continue;
+      pushComp([a, b]);
+      if (out.length >= 6) return out;
+    }
+  }
+
+  // 3-factor connected sums of small prime knots (c <= 5)
+  if (out.length === 0) {
+    const sf = table.smallFactors;
+    for (let i = 0; i < sf.length; i++) {
+      const a = sf[i];
+      if (q.det % a.d !== 0n) continue;
+      for (let j = i; j < sf.length; j++) {
+        const b = sf[j];
+        const dab = a.d * b.d;
+        if (q.det % dab !== 0n) continue;
+        const Cab = a.C.mul(b.C);
+        for (let k = j; k < sf.length; k++) {
+          const c = sf[k];
+          if (dab * c.d !== q.det) continue;
+          if (q.signature !== null && a.s + b.s + c.s !== q.signature) continue;
+          if (!Cab.mul(c.C).equals(q.conway)) continue;
+          if (Jp !== null && !a.J.mul(b.J).mul(c.J).equals(Jp)) continue;
+          pushComp([a, b, c]);
+          if (out.length >= 4) return out;
+        }
+      }
+    }
+  }
+
+  return out;
+}
+
 export function identify(q: IdQuery, table: KnotTable): IdResult {
-  if (q.mu !== 1) return { status: "not-a-knot", strength: null, candidates: [], summary: "Identification is for knots only" };
+  if (q.mu !== 1) return identifyLink(q);
   const C = denseKey(laurentDense(q.conway));
   let strength: IdResult["strength"];
   let direct: TableKnot[];
   let mirrored: TableKnot[];
+  let Jp: Laurent | null = null;
   if (q.jones !== null && q.signature !== null) {
     strength = "full";
-    const Jp = jonesPlain(q.jones);
+    Jp = jonesPlain(q.jones);
     direct = table.full.get(`${denseKey(laurentDense(Jp))}|${C}|${q.signature}`) ?? [];
     mirrored = table.full.get(`${denseKey(laurentDense(Jp.mapExp((e) => -e)))}|${C}|${-q.signature}`) ?? [];
   } else if (q.signature !== null) {
@@ -132,11 +309,54 @@ export function identify(q: IdQuery, table: KnotTable): IdResult {
     return { name: k.name, polarity };
   });
   candidates.sort((a, b) => (table.byName.get(a.name)!.c - table.byName.get(b.name)!.c) || a.name.localeCompare(b.name));
-  if (candidates.length === 0) {
-    return { status: "no-match", strength, candidates, summary: "No match among knots up to 12 crossings" };
+
+  const tail =
+    strength === "full"
+      ? ""
+      : strength === "weak"
+        ? " (weaker match: Jones skipped)"
+        : " (weakest match: Jones and signature skipped)";
+
+  if (candidates.length > 0) {
+    return {
+      status: "match",
+      outcome: "prime",
+      strength,
+      candidates,
+      composites: [],
+      summary: summarize(candidates) + tail,
+    };
   }
-  const tail = strength === "full" ? "" : strength === "weak" ? " (weaker match: Jones skipped)" : " (weakest match: Jones and signature skipped)";
-  return { status: "match", strength, candidates, summary: summarize(candidates) + tail };
+
+  // No prime match up to 12 crossings: check composite factorizations
+  const composites = findComposites(q, Jp, table);
+  if (composites.length > 0) {
+    const first = composites[0];
+    const expr = first.factors.map(phrase).join(" # ");
+    const tag = first.label ? ` (${first.label})` : "";
+    const extra = composites.length > 1 ? ` (+${composites.length - 1} other factorization${composites.length > 2 ? "s" : ""})` : "";
+    return {
+      status: "no-match",
+      outcome: "composite",
+      strength,
+      candidates: [],
+      composites,
+      summary: `Invariants match composite ${expr}${tag}${extra}${tail}`,
+    };
+  }
+
+  const reason =
+    strength === "full"
+      ? "No prime (≤ 12 crossings) or 2-factor composite match"
+      : "Unresolved (no match in table; some invariants were skipped by budget)";
+  return {
+    status: "no-match",
+    outcome: "unresolved",
+    strength,
+    candidates: [],
+    composites: [],
+    summary: reason,
+  };
 }
 
 function phrase(c: IdCandidate): string {

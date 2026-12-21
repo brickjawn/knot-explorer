@@ -97,6 +97,33 @@ describe("store", () => {
     expect(eff.braid.n).toBe(4);
     expect(eff.provenance.kind).toBe("none");
   });
+
+  it("supports studio navigation, independent 3D layers, table highlights, and compare drawer", () => {
+    const s = fresh();
+    expect(s.state.mode).toBe("workbench");
+    expect(s.state.seifert).toBe(false);
+    expect(s.state.pColor).toBe(false);
+    expect(s.state.railOpen).toBe(true);
+
+    s.setSeifert(true);
+    s.setPColor(true);
+    expect(s.state.seifert).toBe(true);
+    expect(s.state.pColor).toBe(true);
+
+    s.toggleRail();
+    expect(s.state.railOpen).toBe(false);
+
+    s.highlightOnTable(["5_1", "10_132"]);
+    expect(s.state.mode).toBe("table");
+    expect(s.state.highlightedKnots).toEqual(["5_1", "10_132"]);
+
+    s.openDrawer("5_1");
+    expect(s.state.drawer).toEqual({ open: true, primary: "5_1", compare: null, pickingCompare: false });
+    s.setCompare("5_2");
+    expect(s.state.drawer.compare).toBe("5_2");
+    s.closeDrawer();
+    expect(s.state.drawer.open).toBe(false);
+  });
 });
 
 import { clampView, fitView, pinch, zoomAt, MAX_S, MIN_S } from "../src/ui/panzoom";
